@@ -261,6 +261,7 @@ import keyword
 import optparse
 import os.path
 import re
+import sys
 
 from pyang import plugin
 
@@ -386,6 +387,25 @@ _DATA_KEYWORDS = (
 # calling anything else are not emitted into the metadata at all (the
 # generated evaluator would raise _XPathUnsupported and skip them anyway;
 # filtering here keeps the generated tables honest about what is checked).
+_warned_unenforced = set()
+
+
+def _warn_unenforced(stmt):
+    """Say once per statement that a must/when is outside the evaluated
+    XPath subset and will not be enforced."""
+    key = (str(stmt.pos), stmt.arg)
+    if key in _warned_unenforced:
+        return
+    _warned_unenforced.add(key)
+    sys.stderr.write(
+        "%s: warning: %s not enforced (outside the evaluated XPath subset): %s\n"
+        % (stmt.pos, stmt.keyword, " ".join(stmt.arg.split()))
+    )
+
+
+# XPath operators spelled as words: 'x and (y)' is no function call.
+_XPATH_OPERATOR_NAMES = frozenset({"and", "or", "div", "mod"})
+
 _XPATH_SUPPORTED_FUNCTIONS = frozenset(
     {
         "bit-is-set",
@@ -4017,7 +4037,9 @@ class _Emitter:
                 continue
             if "::" in part or "@" in part or "$" in part:
                 return None
-            for call in re.finditer(r"([A-Za-z_][\w.-]*)\s*\(", part):
+            for call in re.finditer(r"(?<![\w.:-])([A-Za-z_][\w.-]*)\s*\(", part):
+                if call.group(1) in _XPATH_OPERATOR_NAMES:
+                    continue  # 'a or (b)': an operator, not a call
                 if call.group(1) not in _XPATH_SUPPORTED_FUNCTIONS:
                     return None
             unresolved = []
@@ -4047,6 +4069,7 @@ class _Emitter:
         for must in child.search("must"):
             expression = self._xpath_source(must)
             if expression is None:
+                _warn_unenforced(must)
                 continue
             error_message = must.search_one("error-message")
             musts.append(
@@ -4058,7 +4081,9 @@ class _Emitter:
             if stmt is None:
                 return
             expression = self._xpath_source(stmt)
-            if expression is not None and (expression, self_context) not in whens:
+            if expression is None:
+                _warn_unenforced(stmt)
+            elif (expression, self_context) not in whens:
                 whens.append((expression, self_context))
 
         for when in child.search("when"):

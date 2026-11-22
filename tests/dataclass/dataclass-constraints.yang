@@ -72,6 +72,19 @@ module dataclass-constraints {
         must "count(../dcc:member) <= 2";
       }
     }
+    container pair {
+      leaf kind {
+        type string;
+      }
+      leaf value {
+        type string;
+        // 'or (' and 'and (' are operators, not function calls
+        must "(../dcc:kind = 'a' and starts-with(., 'a')) or "
+           + "(../dcc:kind = 'b' and starts-with(., 'b'))" {
+          error-message "value does not fit kind";
+        }
+      }
+    }
   }
 
   grouping extras {

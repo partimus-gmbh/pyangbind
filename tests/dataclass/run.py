@@ -1187,6 +1187,13 @@ class DataclassMustWhenTests(unittest.TestCase):
         self.tree.net.members.member = ["x", "y", "z"]
         self.assertIn("count(", self._violations())
 
+    def test_must_with_parenthesized_or_and(self):
+        self.tree.net.pair.kind = "a"
+        self.tree.net.pair.value = "apple"
+        self.bindings.validate_tree(self.tree)
+        self.tree.net.pair.value = "banana"
+        self.assertIn("value does not fit kind", self._violations())
+
     def test_when_direct(self):
         self.tree.net.vrf = [self.Vrf(name="a", enabled=True, detail="d")]
         self.bindings.validate_tree(self.tree)
