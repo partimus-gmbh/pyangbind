@@ -1692,9 +1692,20 @@ class _Check:
                 "base is in the compiled module set" % (path, value)
             )
         for statement in self.ranges:
+            bounds = statement
+            if self.fraction_digits:
+                # decimal64 bounds are emitted as floats: compare them as
+                # the decimals they spell, or 99.99 fails 'range 0.01..99.99'
+                bounds = tuple(
+                    (
+                        None if low is None else decimal.Decimal(repr(low)),
+                        None if high is None else decimal.Decimal(repr(high)),
+                    )
+                    for low, high in statement
+                )
             if not any(
                 (low is None or value >= low) and (high is None or value <= high)
-                for low, high in statement
+                for low, high in bounds
             ):
                 raise YangValidationError(
                     "%s: %r is out of range %s" % (path, value, statement)
