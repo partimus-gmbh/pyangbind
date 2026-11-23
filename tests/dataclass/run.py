@@ -587,6 +587,23 @@ class DataclassSerdeTests(unittest.TestCase):
         )
         self.assertEqual(decoded.box.plain_before, "hi")
 
+    def test_decode_rejects_a_scalar_for_a_leaf_list(self):
+        # a string is iterable: it must not decode as its characters
+        with self.assertRaises(ValueError):
+            self.bindings.from_ietf_json(
+                self.bindings.Dataclass, {"refs": {"tags": "lab"}}
+            )
+
+    def test_decode_rejects_an_object_for_a_list(self):
+        with self.assertRaises(ValueError):
+            self.bindings.from_ietf_json(
+                self.bindings.Dataclass, {"refs": {"server": {"name": "a"}}}
+            )
+
+    def test_decode_rejects_a_scalar_for_a_container(self):
+        with self.assertRaises(ValueError):
+            self.bindings.from_ietf_json(self.bindings.Dataclass, {"refs": "x"})
+
     def test_decode_unknown_member_raises(self):
         with self.assertRaises(ValueError):
             self.bindings.from_ietf_json(self.bindings.Dataclass, {"nope": 1})

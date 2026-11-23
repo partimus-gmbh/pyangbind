@@ -2833,6 +2833,10 @@ def _apply_metadata(node, member, index, obj):
 
 
 def _decode_into(node, data):
+    if not isinstance(data, dict):
+        raise ValueError(
+            "%s: expected a JSON object, got %r" % (type(node).__name__, data)
+        )
     fields = getattr(type(node), "_yang_fields", {})
     by_name = {}
     for fname, meta in fields.items():
@@ -2857,6 +2861,13 @@ def _decode_into(node, data):
                 # the member's presence in the JSON is the information
                 mark_present(child)
             _decode_into(child, value)
+        elif meta.kind in ("list", "leaf-list") and not isinstance(value, list):
+            # RFC 7951 5.3/5.4: an array; iterating a string or an
+            # object would silently decode its characters or keys
+            raise ValueError(
+                "%s.%s: expected a JSON array, got %r"
+                % (type(node).__name__, key, value)
+            )
         elif meta.kind == "list":
             entries = []
             for item in value:
