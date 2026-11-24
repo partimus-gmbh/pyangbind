@@ -486,6 +486,8 @@ class _FieldMeta:
     # encode: IETF-JSON value encoding tag, when special
     # identity_map: identityref spelling -> RFC 7951 canonical
     # mandatory; presence (presence container); min_elements; max_elements
+    # default: the leaf's YANG default (its own or its typedef's), as the
+    #   schema spells it -- the value an unset leaf means
     # keys: list key field names
     # unique: list `unique` groups: each group is a tuple of leaf paths,
     #   each path a tuple of field-name steps (descendant containers + leaf)
@@ -501,14 +503,14 @@ class _FieldMeta:
     # whens: ((expression, context-is-self), ...); False = parent
     __slots__ = (
         "yang_name", "module", "kind", "_cls", "check", "encode",
-        "identity_map", "mandatory", "presence", "min_elements",
+        "identity_map", "mandatory", "presence", "default", "min_elements",
         "max_elements", "keys", "unique", "leafref", "leafref_expr", "case",
         "natives", "musts", "whens",
     )
 
     def __init__(
         self, yang_name, module, kind, cls=None, check=None, encode=None,
-        identity_map=None, mandatory=False, presence=False, min_elements=None,
+        identity_map=None, mandatory=False, presence=False, default=None, min_elements=None,
         max_elements=None, keys=(), unique=(), leafref=None, leafref_expr=None,
         case=None, natives=(), musts=(), whens=(),
     ):
@@ -521,6 +523,7 @@ class _FieldMeta:
         self.identity_map = identity_map
         self.mandatory = mandatory
         self.presence = presence
+        self.default = default
         self.min_elements = min_elements
         self.max_elements = max_elements
         self.keys = keys
@@ -4252,6 +4255,11 @@ class _Emitter:
             mandatory = child.search_one("mandatory")
             if mandatory is not None and mandatory.arg == "true":
                 args.append("mandatory=True")
+            # pyang resolves the leaf's own default or its typedef's into
+            # i_default (None: no default) and i_default_str (its spelling)
+            default = child.i_default_str if getattr(child, "i_default", None) is not None else None
+            if default is not None:
+                args.append("default=%r" % default)
         if kind == "container" and child.search_one("presence") is not None:
             args.append("presence=True")
         if kind in ("list", "leaf-list"):
