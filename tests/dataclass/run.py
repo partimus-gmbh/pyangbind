@@ -535,6 +535,15 @@ class DataclassSerdeTests(unittest.TestCase):
         # bits -> space-joined set-bit names (alpha+gamma default to true)
         self.assertEqual(encoded["dataclass:box"]["bits-with-default"], "alpha gamma")
 
+    def test_empty_leaf_is_true_or_unset(self):
+        # False would read as set to validation and as absent to every
+        # consumer that tests truthiness
+        refs = self.tree.refs
+        refs.present = True
+        refs.present = None
+        with self.assertRaises(self.bindings.YangValidationError):
+            refs.present = False
+
     def test_unset_and_empty_are_omitted(self):
         encoded = self.bindings.to_ietf_json(self.bindings.Dataclass())
         # refs is entirely unset -> omitted; box holds only YANG defaults

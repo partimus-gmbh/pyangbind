@@ -4466,6 +4466,10 @@ class _Emitter:
             args.append("inverted_patterns=%r" % (tuple(inverted),))
         if values:
             args.append("values=%r" % (values,))
+        elif base.arg == "empty":
+            # an empty leaf is set (True) or absent (None): False would
+            # validate as set while every renderer reads it as absent
+            args.append("values=(True,)")
         if closed:
             args.append("closed=True")
         if enum_values:
